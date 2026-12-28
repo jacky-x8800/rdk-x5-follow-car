@@ -13,8 +13,9 @@ people once it has locked onto one.
 
 ## Demo
 
-[▶ 21-second follow demo](docs/media/follow-demo.mp4) — flat floor, indoor
-lighting, one person, no obstacles.
+
+https://github.com/user-attachments/assets/5e1142c9-9d35-49e5-b9ee-3f7727a71e8b
+
 
 ```
  MaixCAM-Pro (SG2002)                    RDK X5 (Humble)
