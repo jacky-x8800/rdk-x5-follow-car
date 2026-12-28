@@ -5,11 +5,11 @@ A two-wheel self-balancing cart that follows a person around, built on a
 detection. Second project of the same cart; the first one (gesture-driven
 motion) lives in [rdk-x5-gesture-car](https://github.com/jacky-x8800/rdk-x5-gesture-car).
 
-<img src="docs/images/cart-rig.jpg" width="420" alt="the cart">
-
 The cart keeps 1.4 m behind you, backs off when you walk into it, turns to keep
 you centred, spins in place to find you after losing you, and ignores other
 people once it has locked onto one.
+
+<img src="docs/images/cart-rig.jpg" width="420" alt="the cart">
 
 ## Demo
 
