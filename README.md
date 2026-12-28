@@ -20,23 +20,17 @@ the person, backs off when they walk in, and spins in place to re-acquire after
 the frame is lost. 21 s, unedited.*
 
 ```mermaid
-flowchart LR
-    subgraph CAM["MaixCAM-Pro (SG2002)"]
-        C1["camera 640x480"]
-        C2["yolov8n on NPU"]
-        C3["person boxes"]
+flowchart TB
+    subgraph CAM["MaixCAM-Pro  SG2002"]
+        direction LR
+        C1["camera 640x480"] --> C2["yolov8n on NPU"] --> C3["person boxes"]
     end
-    subgraph X5["RDK X5 - ROS 2 Humble"]
-        F1["follow_node.py<br/>30 Hz - foot-row ranging<br/>filters + control law"]
-        F2["/vel_to_car<br/>interfaces/msg/Vel"]
-        F3["driver_local.py<br/>50 Hz - 11-byte frame"]
+    subgraph X5["RDK X5  ROS 2 Humble"]
+        direction LR
+        F1["follow_node.py<br/>30 Hz"] --> F2["/vel_to_car<br/>interfaces/msg/Vel"] --> F3["driver_local.py<br/>50 Hz"]
     end
-    CH["balance chassis<br/>x = m/s, z = rad/s"]
-    C1 --> C3
-    C2 --> C3
-    C3 -->|"UDP :5000 - JSON 15 Hz"| F1
-    F1 --> F2 --> F3
-    F3 -->|"serial 115200 8N1"| CH
+    C3 -->|"UDP :5000, JSON 15 Hz"| F1
+    F3 -->|"serial 115200 8N1"| CH["balance chassis<br/>x = m/s, z = rad/s"]
 ```
 
 USB camera (UVC, mounted upside down): `/dev/video0` -> `usb_cam` ->
@@ -45,31 +39,40 @@ USB camera (UVC, mounted upside down): `/dev/video0` -> `usb_cam` ->
 
 ## Control flow, one tick at 30 Hz
 
-Every tick runs the same steps in the same order. The label on the left of each
-box is exactly the state name `follow_node.py` prints in its 1 Hz log line.
-Steps S1 to S4 return early and publish zero (or an in-place spin), so nothing
-downstream runs while the target is missing.
+Each tick runs the two halves below in this order; the label on the left of each
+box is the state name the 1 Hz log line prints. Every failure path in the first
+half returns early and publishes zero (or an in-place spin), so the second half
+only runs when a person is actually in the frame.
+
+**Half 1 - link and target lock**
 
 ```mermaid
-flowchart TD
-    A["S0  INIT<br/>filters reset, publish 0"] --> B{"packet younger<br/>than 0.30 s ?"}
-    B -->|"no"| C["S1  NO PKT<br/>publish 0, filters reset"]
-    B -->|"yes"| D{"locked person<br/>in this frame ?"}
-    D -->|"no"| E{"gap since last seen<br/>≤ 0.50 s ?"}
-    E -->|"yes"| F["S2  LOST-HOLD<br/>publish 0, keep the lock"]
-    E -->|"no"| G{"gap - 0.50 s<br/>≤ 6.0 s ?"}
-    G -->|"yes"| H["S3  SEARCH-R / SEARCH-L<br/>v = 0, w = ±1.20 rad/s<br/>turn to the side it left, flip after 3.0 s"]
-    G -->|"no"| I["S4  SEARCH-OUT<br/>publish 0, release the lock"]
-    D -->|"yes"| J["S5  RANGE<br/>yb = median of 9 rows<br/>d = f·H / (yb - YB_V0)<br/>low pass d 0.45 s, x 0.22 s"]
-    J --> K{"e_fast < -0.10 m and closing<br/>faster than 0.18 m/s, or d < 0.95 m ?"}
-    K -->|"yes"| L["S6  BACK / NEAR<br/>v = -0.25 m/s, latched until<br/>d_back ≥ 1.40 m"]
-    K -->|"no"| M{"e > 0 ?"}
-    M -->|"no"| N["S7  HOLD<br/>v = 0"]
-    M -->|"yes, e < 0.18 m"| N
-    M -->|"yes, e ≥ 0.18 m"| O["S8  FWD<br/>v = 1.10 · (e - 0.18),<br/>capped at 0.30 m/s"]
-    L --> P["S9  OUT<br/>w scaled to 25 % below 0.80 m<br/>ramp 0.50 / 2.50 m/s²<br/>publish /vel_to_car"]
-    N --> P
-    O --> P
+flowchart TB
+    A["S0  INIT"] --> B{"packet age<br/>≤ 0.30 s ?"}
+    B -->|"no"| C["S1  NO PKT<br/>v = 0"]
+    B -->|"yes"| D{"locked person<br/>in frame ?"}
+    D -->|"no"| E{"gap ≤ 0.50 s ?"}
+    E -->|"yes"| F["S2  LOST-HOLD<br/>v = 0, lock kept"]
+    E -->|"no"| G{"gap ≤ 6.5 s ?"}
+    G -->|"yes"| H["S3  SEARCH<br/>w = ±1.20 rad/s<br/>flip after 3.0 s"]
+    G -->|"no"| I["S4  SEARCH-OUT<br/>v = 0, lock released"]
+    D -->|"yes"| J["S5  RANGE<br/>yb median of 9<br/>d, e = d - 1.40"]
+```
+
+**Half 2 - motion law**
+
+```mermaid
+flowchart TB
+    K["S5  RANGE<br/>e = d - 1.40"] --> L{"reverse latch<br/>engaged ?"}
+    L -->|"yes"| M["S6  BACK / NEAR<br/>v = -0.25 m/s"]
+    L -->|"no"| N{"e > 0 ?"}
+    N -->|"yes"| P{"e < 0.18 ?"}
+    N -->|"no"| O["S7  HOLD<br/>v = 0"]
+    P -->|"yes"| O
+    P -->|"no"| Q["S8  FWD<br/>v = 1.1 · (e - 0.18)<br/>cap 0.30 m/s"]
+    M --> R["S9  OUT<br/>w x 0.25 below 0.80 m<br/>ramp, publish /vel_to_car"]
+    O --> R
+    Q --> R
 ```
 
 The reverse branch (S6) is a latch, not a proportional law: it engages on 10 cm
