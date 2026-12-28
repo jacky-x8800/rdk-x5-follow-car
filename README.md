@@ -115,7 +115,7 @@ physically moved, not just the pitch.
 
 ## Run
 
-Five terminals, in this order.
+Four terminals, in this order.
 
 ```bash
 # 1 camera + preview
