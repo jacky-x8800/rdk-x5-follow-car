@@ -15,6 +15,10 @@ people once it has locked onto one.
 
 https://github.com/user-attachments/assets/5e1142c9-9d35-49e5-b9ee-3f7727a71e8b
 
+*One person, flat floor, indoor light, no obstacles: the cart holds 1.4 m behind
+the person, backs off when they walk in, and spins in place to re-acquire after
+the frame is lost. 21 s, unedited.*
+
 ```mermaid
 flowchart LR
     subgraph CAM["MaixCAM-Pro (SG2002)"]
@@ -38,6 +42,41 @@ flowchart LR
 USB camera (UVC, mounted upside down): `/dev/video0` -> `usb_cam` ->
 `rotate180.py` -> `/image_raw_upright` -> `web_video_server` :8080
 (browser preview only).
+
+## Control flow, one tick at 30 Hz
+
+Every tick runs the same steps in the same order. The label on the left of each
+box is exactly the state name `follow_node.py` prints in its 1 Hz log line.
+Steps S1 to S4 return early and publish zero (or an in-place spin), so nothing
+downstream runs while the target is missing.
+
+```mermaid
+flowchart TD
+    A["S0  INIT<br/>filters reset, publish 0"] --> B{"packet younger<br/>than 0.30 s ?"}
+    B -->|"no"| C["S1  NO PKT<br/>publish 0, filters reset"]
+    B -->|"yes"| D{"locked person<br/>in this frame ?"}
+    D -->|"no"| E{"gap since last seen<br/>≤ 0.50 s ?"}
+    E -->|"yes"| F["S2  LOST-HOLD<br/>publish 0, keep the lock"]
+    E -->|"no"| G{"gap - 0.50 s<br/>≤ 6.0 s ?"}
+    G -->|"yes"| H["S3  SEARCH-R / SEARCH-L<br/>v = 0, w = ±1.20 rad/s<br/>turn to the side it left, flip after 3.0 s"]
+    G -->|"no"| I["S4  SEARCH-OUT<br/>publish 0, release the lock"]
+    D -->|"yes"| J["S5  RANGE<br/>yb = median of 9 rows<br/>d = f·H / (yb - YB_V0)<br/>low pass d 0.45 s, x 0.22 s"]
+    J --> K{"e_fast < -0.10 m and closing<br/>faster than 0.18 m/s, or d < 0.95 m ?"}
+    K -->|"yes"| L["S6  BACK / NEAR<br/>v = -0.25 m/s, latched until<br/>d_back ≥ 1.40 m"]
+    K -->|"no"| M{"e > 0 ?"}
+    M -->|"no"| N["S7  HOLD<br/>v = 0"]
+    M -->|"yes, e < 0.18 m"| N
+    M -->|"yes, e ≥ 0.18 m"| O["S8  FWD<br/>v = 1.10 · (e - 0.18),<br/>capped at 0.30 m/s"]
+    L --> P["S9  OUT<br/>w scaled to 25 % below 0.80 m<br/>ramp 0.50 / 2.50 m/s²<br/>publish /vel_to_car"]
+    N --> P
+    O --> P
+```
+
+The reverse branch (S6) is a latch, not a proportional law: it engages on 10 cm
+of error *and* a closing trend measured over a 1.20 s window, and only lets go
+when the lead-compensated error reaches zero. That two-part condition is what
+separates "the person is walking at the cart" from "the chassis is rocking",
+which the raw reading alone cannot tell apart.
 
 ## Repo layout
 
