@@ -249,4 +249,5 @@ The final `YB_V0 = 237.0` in `src/follow_node.py` and the calibration figure in
 
 ## License
 
-MIT.
+MIT, see [LICENSE](LICENSE).
+
