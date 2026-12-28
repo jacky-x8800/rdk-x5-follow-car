@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.log
+*.bak*
+data/
+archive/
+.DS_Store
+.vscode/
