@@ -233,6 +233,7 @@ python3 ~/ros_ws2/src/follow_node.py --step        # square wave, no camera
 
 ## 许可证
 
-MIT。
+MIT，详见 [LICENSE](LICENSE)。
+
 
 > 本文件是 README.md 的中文翻译，结构逐节对应。两者如有不一致，以英文版为准。
