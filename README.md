@@ -21,16 +21,16 @@ the frame is lost. 21 s, unedited.*
 
 ```mermaid
 flowchart TB
-    subgraph CAM["MaixCAM-Pro  SG2002"]
-        direction LR
-        C1["camera 640x480"] --> C2["yolov8n on NPU"] --> C3["person boxes"]
+    subgraph CAM["MaixCAM-Pro · SG2002"]
+        C["camera 640x480<br/>yolov8n on NPU<br/>person boxes out"]
     end
-    subgraph X5["RDK X5  ROS 2 Humble"]
-        direction LR
-        F1["follow_node.py<br/>30 Hz"] --> F2["/vel_to_car<br/>interfaces/msg/Vel"] --> F3["driver_local.py<br/>50 Hz"]
+    subgraph X5["RDK X5 · ROS 2 Humble"]
+        F["follow_node.py  30 Hz<br/>foot-row ranging<br/>filters + control law"]
+        G["driver_local.py  50 Hz<br/>/vel_to_car to 11-byte frame"]
     end
-    C3 -->|"UDP :5000, JSON 15 Hz"| F1
-    F3 -->|"serial 115200 8N1"| CH["balance chassis<br/>x = m/s, z = rad/s"]
+    C -->|"UDP :5000, JSON 15 Hz"| F
+    F -->|"/vel_to_car"| G
+    G -->|"serial 115200 8N1"| CH["balance chassis<br/>x = m/s, z = rad/s"]
 ```
 
 USB camera (UVC, mounted upside down): `/dev/video0` -> `usb_cam` ->
@@ -42,20 +42,18 @@ USB camera (UVC, mounted upside down): `/dev/video0` -> `usb_cam` ->
 Each tick runs the two halves below in this order; the label on the left of each
 box is the state name the 1 Hz log line prints. Every failure path in the first
 half returns early and publishes zero (or an in-place spin), so the second half
-only runs when a person is actually in the frame.
+only runs when a person is actually in the frame. Where one box lists several
+states, they share the same position in the tick and the condition that picks
+between them is written beside the name.
 
 **Half 1 - link and target lock**
 
 ```mermaid
 flowchart TB
     A["S0  INIT"] --> B{"packet age<br/>≤ 0.30 s ?"}
-    B -->|"no"| C["S1  NO PKT<br/>v = 0"]
+    B -->|"no"| C["S1  NO PKT<br/>v = 0, filters reset"]
     B -->|"yes"| D{"locked person<br/>in frame ?"}
-    D -->|"no"| E{"gap ≤ 0.50 s ?"}
-    E -->|"yes"| F["S2  LOST-HOLD<br/>v = 0, lock kept"]
-    E -->|"no"| G{"gap ≤ 6.5 s ?"}
-    G -->|"yes"| H["S3  SEARCH<br/>w = ±1.20 rad/s<br/>flip after 3.0 s"]
-    G -->|"no"| I["S4  SEARCH-OUT<br/>v = 0, lock released"]
+    D -->|"no"| E["S2  LOST-HOLD    gap ≤ 0.50 s<br/>S3  SEARCH    gap ≤ 6.5 s, w = ±1.20 rad/s<br/>S4  SEARCH-OUT    beyond 6.5 s<br/>all three: v = 0"]
     D -->|"yes"| J["S5  RANGE<br/>yb median of 9<br/>d, e = d - 1.40"]
 ```
 
@@ -64,15 +62,10 @@ flowchart TB
 ```mermaid
 flowchart TB
     K["S5  RANGE<br/>e = d - 1.40"] --> L{"reverse latch<br/>engaged ?"}
-    L -->|"yes"| M["S6  BACK / NEAR<br/>v = -0.25 m/s"]
-    L -->|"no"| N{"e > 0 ?"}
-    N -->|"yes"| P{"e < 0.18 ?"}
-    N -->|"no"| O["S7  HOLD<br/>v = 0"]
-    P -->|"yes"| O
-    P -->|"no"| Q["S8  FWD<br/>v = 1.1 · (e - 0.18)<br/>cap 0.30 m/s"]
+    L -->|"yes"| M["S6  BACK / NEAR<br/>v = -0.25 m/s<br/>until d_back ≥ 1.40 m"]
+    L -->|"no"| N["S7  HOLD    e ≤ 0.18 m, v = 0<br/>S8  FWD    v = 1.1 · (e - 0.18), cap 0.30 m/s"]
     M --> R["S9  OUT<br/>w x 0.25 below 0.80 m<br/>ramp, publish /vel_to_car"]
-    O --> R
-    Q --> R
+    N --> R
 ```
 
 The reverse branch (S6) is a latch, not a proportional law: it engages on 10 cm
@@ -243,6 +236,15 @@ All of these are at the top of `src/follow_node.py`.
   zero and holds zero. `Ctrl-C` on the follower is therefore a real stop.
 * The ultrasonic input in the packet is parsed but disabled (`USE_US = False`);
   the sensor on this cart is too noisy to gate motion with.
+
+## Acknowledgements
+
+Thanks to [@lixiaoming909](https://github.com/lixiaoming909) and
+[@cj210217-byte](https://github.com/cj210217-byte), who helped with the range
+calibration: walking the tape, holding the 1.00 m and 2.50 m marks while the
+foot-row numbers were read out, and running the five-point re-check afterwards.
+The final `YB_V0 = 237.0` in `src/follow_node.py` and the calibration figure in
+`docs/follow-design.md` both come out of those sessions.
 
 ## License
 
