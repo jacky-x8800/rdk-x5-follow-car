@@ -15,29 +15,29 @@ people once it has locked onto one.
 
 https://github.com/user-attachments/assets/5e1142c9-9d35-49e5-b9ee-3f7727a71e8b
 
+```mermaid
+flowchart LR
+    subgraph CAM["MaixCAM-Pro (SG2002)"]
+        C1["camera 640x480"]
+        C2["yolov8n on NPU"]
+        C3["person boxes"]
+    end
+    subgraph X5["RDK X5 - ROS 2 Humble"]
+        F1["follow_node.py<br/>30 Hz - foot-row ranging<br/>filters + control law"]
+        F2["/vel_to_car<br/>interfaces/msg/Vel"]
+        F3["driver_local.py<br/>50 Hz - 11-byte frame"]
+    end
+    CH["balance chassis<br/>x = m/s, z = rad/s"]
+    C1 --> C3
+    C2 --> C3
+    C3 -->|"UDP :5000 - JSON 15 Hz"| F1
+    F1 --> F2 --> F3
+    F3 -->|"serial 115200 8N1"| CH
 ```
- MaixCAM-Pro (SG2002)                    RDK X5 (Humble)
- +-------------------+    UDP :5000    +--------------------------+
- | camera 640x480    | ---------------> | follow_node.py  30 Hz    |
- | yolov8n on NPU    |  JSON, 15 Hz     | foot-row ranging         |
- | person boxes      |                  | filters + control law    |
- +-------------------+                  +------------+-------------+
-                                                     | /vel_to_car
-                                                     | interfaces/msg/Vel
-                                        +------------v-------------+
-                                        | driver_local.py   50 Hz  |
-                                        | 11-byte serial frame     |
-                                        +------------+-------------+
-                                                     | 115200 8N1
-                                        +------------v-------------+
-                                        | balance chassis          |
-                                        | x = m/s, z = rad/s       |
-                                        +--------------------------+
 
- USB camera (UVC, mounted upside down)
-   /dev/video0 -> usb_cam -> rotate180.py -> /image_raw_upright
-              -> web_video_server :8080   (browser preview only)
-```
+USB camera (UVC, mounted upside down): `/dev/video0` -> `usb_cam` ->
+`rotate180.py` -> `/image_raw_upright` -> `web_video_server` :8080
+(browser preview only).
 
 ## Repo layout
 
