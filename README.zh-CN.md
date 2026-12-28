@@ -3,7 +3,8 @@
 [English](README.md) | **简体中文**
 
 一台会跟着人走的两轮自平衡小车，主控是 **D-Robotics RDK X5**（ROS 2 Humble），
-人体检测放在 **MaixCAM-Pro** 上跑。这是同一台车的第二个项目；第一个（手势控制运动）在 [rdk-x5-gesture-car](https://github.com/jacky-x8800/rdk-x5-gesture-car)。
+人体检测放在 **MaixCAM-Pro** 上跑。这是同一台车的第二个项目；第一个（手势
+控制运动）在 [rdk-x5-gesture-car](https://github.com/jacky-x8800/rdk-x5-gesture-car)。
 
 它会在你身后保持 1.4 m，你往它身上走它就后退，跑偏了会转向把人对回画面中间，
 目标丢失后原地转圈找回来，锁定一个人之后就不再理会旁边路过的人。
