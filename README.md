@@ -1,5 +1,5 @@
-# rdk-x5-follow-car  **English** | [简体中文](README.zh-CN.md)
-
+# rdk-x5-follow-car  
+**English** | [简体中文](README.zh-CN.md)
 
 A two-wheel self-balancing cart that follows a person around, built on a
 **D-Robotics RDK X5** (ROS 2 Humble) with a **MaixCAM-Pro** doing the person
