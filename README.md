@@ -13,9 +13,7 @@ people once it has locked onto one.
 
 ## Demo
 
-
 https://github.com/user-attachments/assets/5e1142c9-9d35-49e5-b9ee-3f7727a71e8b
-
 
 ```
  MaixCAM-Pro (SG2002)                    RDK X5 (Humble)
@@ -56,7 +54,6 @@ interfaces/msg/Vel.msg      float32 x / y / z
 docs/follow-design.md       ranging math, filters, control law, measurements
 docs/chassis-protocol.md    the serial frame and why this driver exists
 docs/images/                two photos and the calibration figure
-docs/media/follow-demo.mp4  21 s follow demo
 ```
 
 ## Hardware
@@ -193,7 +190,7 @@ All of these are at the top of `src/follow_node.py`.
   not by gain.
 * **Blind spot below ~0.32 m.** The foot row leaves the bottom of the frame.
 * Distance is a single geometric cue. It is good enough to hold 1.4 m, not good
-  enough to be a safety device. See below.
+  enough to be a safety device.
 
 ## Safety
 
